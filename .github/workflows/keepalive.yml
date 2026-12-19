@@ -1,0 +1,18 @@
+name: keepalive
+# گیت‌هاب زمان‌بندها را در مخزن عمومیِ بی‌فعالیت بعد از ۶۰ روز خاموش می‌کند؛ ماهی یک کامیت خالی «فعالیت» ثبت می‌کند.
+on:
+  schedule:
+    - cron: "17 4 1 * *"
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git config user.name csai-bot
+          git config user.email bot@users.noreply.github.com
+          git commit --allow-empty -m "keepalive $(date -u +%F)"
+          git push

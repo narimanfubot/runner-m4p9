@@ -43,6 +43,7 @@ jobs:
           CMD_ID: ${{ github.event.inputs.cmd_id }}
         run: |
           set +e
+          # متن دستور از مخزن خصوصی خوانده می‌شود و هرگز در env یا لاگ عمومی نمی‌آید
           python code/statesync.py fetch-cmd "$CMD_ID" "$RUNNER_TEMP/c"
           rc=$?
           if [ $rc -eq 0 ]; then
