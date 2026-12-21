@@ -63,6 +63,12 @@ jobs:
         env:
           CSAI_MODELS_CACHED: ${{ steps.mcache.outputs.cache-hit == 'true' && '1' || '0' }}
         run: python code/statesync.py pull
+      - name: webhook watchdog
+        continue-on-error: true
+        env:
+          RENDER_URL: ${{ secrets.RENDER_URL }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+        run: python code/statesync.py tg-webhook-check
       - name: cycle
         env:
           FORCE: ${{ github.event.inputs.force_scan }}
