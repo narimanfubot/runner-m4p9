@@ -2,11 +2,17 @@ name: command
 on:
   workflow_dispatch:
     inputs:
-      cmd_id:
-        description: "id"
+      text:
+        description: "command"
+        required: true
+      chat_id:
+        description: "chat"
         required: true
       persist:
         default: "false"
+      ack:
+        description: "telegram ack message id (set by the webhook)"
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -37,24 +43,37 @@ jobs:
           cache: pip
           cache-dependency-path: code/requirements.txt
       - run: pip install -r code/requirements.txt
-      - run: python code/statesync.py pull
+      - name: models sha
+        id: msha
+        run: echo "sha=$(git ls-remote "https://x-access-token:${STATE_TOKEN}@github.com/${STATE_REPO}.git" refs/heads/csai-models | cut -f1)" >> "$GITHUB_OUTPUT"
+      - name: models cache
+        id: mcache
+        uses: actions/cache@v4
+        with:
+          path: |
+            csai_data/models_v6.joblib
+            csai_data/ai_extra.joblib
+          key: models-${{ steps.msha.outputs.sha || 'none' }}
+      - name: pull state
+        env:
+          CSAI_MODELS_CACHED: ${{ steps.mcache.outputs.cache-hit == 'true' && '1' || '0' }}
+        run: python code/statesync.py pull
       - name: command
         env:
-          CMD_ID: ${{ github.event.inputs.cmd_id }}
+          CMD_TEXT: ${{ github.event.inputs.text }}
+          CMD_CHAT: ${{ github.event.inputs.chat_id }}
         run: |
           set +e
-          # متن دستور از مخزن خصوصی خوانده می‌شود و هرگز در env یا لاگ عمومی نمی‌آید
-          python code/statesync.py fetch-cmd "$CMD_ID" "$RUNNER_TEMP/c"
+          python code/crypto_signal_ai.py --cmd "$CMD_TEXT" --chat "$CMD_CHAT" > run.log 2>&1
           rc=$?
-          if [ $rc -eq 0 ]; then
-            python code/crypto_signal_ai.py --cmd "$(cat "$RUNNER_TEMP/c/text")" --chat "$(cat "$RUNNER_TEMP/c/chat")" > run.log 2>&1
-            rc=$?
-            rm -rf "$RUNNER_TEMP/c"
-          else
-            echo "fetch-cmd failed" > run.log
-          fi
           if [ $rc -ne 0 ]; then tail -n 25 run.log | python code/statesync.py tg-alert command; fi
           exit $rc
       - name: save
         if: ${{ always() && github.event.inputs.persist == 'true' }}
         run: python code/statesync.py push-state
+      - name: ack
+        if: always()
+        env:
+          ACK_MSG: ${{ github.event.inputs.ack }}
+          ACK_CHAT: ${{ github.event.inputs.chat_id }}
+        run: python code/statesync.py tg-ack ${{ job.status }}

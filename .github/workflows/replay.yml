@@ -18,7 +18,7 @@ concurrency:
 jobs:
   replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     env:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -43,6 +43,7 @@ jobs:
       - run: python code/statesync.py pull
       - name: replay
         env:
+          CSAI_CMD_WAIT_S: "3000"
           D: ${{ github.event.inputs.days || '0' }}
           S: ${{ github.event.inputs.symbols || '12' }}
           P: ${{ github.event.inputs.points || '3' }}

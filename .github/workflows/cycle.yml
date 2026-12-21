@@ -11,6 +11,9 @@ on:
       only:
         description: "symbols, comma separated (optional)"
         default: ""
+      ack:
+        description: "telegram ack message id (set by the webhook)"
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -30,6 +33,10 @@ jobs:
       PYTHONUNBUFFERED: "1"
       MPLBACKEND: Agg
     steps:
+      - name: wake render (keeps the Telegram bridge warm)
+        env:
+          RENDER_URL: ${{ secrets.RENDER_URL }}
+        run: '[ -n "$RENDER_URL" ] && curl -fsS -m 20 "$RENDER_URL" > /dev/null || true'
       - uses: actions/checkout@v4
         with:
           repository: ${{ secrets.CODE_REPO }}
@@ -41,7 +48,21 @@ jobs:
           cache: pip
           cache-dependency-path: code/requirements.txt
       - run: pip install -r code/requirements.txt
-      - run: python code/statesync.py pull
+      - name: models sha
+        id: msha
+        run: echo "sha=$(git ls-remote "https://x-access-token:${STATE_TOKEN}@github.com/${STATE_REPO}.git" refs/heads/csai-models | cut -f1)" >> "$GITHUB_OUTPUT"
+      - name: models cache
+        id: mcache
+        uses: actions/cache@v4
+        with:
+          path: |
+            csai_data/models_v6.joblib
+            csai_data/ai_extra.joblib
+          key: models-${{ steps.msha.outputs.sha || 'none' }}
+      - name: pull state
+        env:
+          CSAI_MODELS_CACHED: ${{ steps.mcache.outputs.cache-hit == 'true' && '1' || '0' }}
+        run: python code/statesync.py pull
       - name: cycle
         env:
           FORCE: ${{ github.event.inputs.force_scan }}
@@ -58,3 +79,9 @@ jobs:
         run: |
           python code/statesync.py tg-backup state || true
           python code/statesync.py push-state
+      - name: ack
+        if: always()
+        env:
+          ACK_MSG: ${{ github.event.inputs.ack }}
+          ACK_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python code/statesync.py tg-ack ${{ job.status }}

@@ -2,7 +2,11 @@ name: train
 on:
   schedule:
     - cron: "30 2 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      ack:
+        description: "telegram ack message id (set by the webhook)"
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -50,3 +54,9 @@ jobs:
           python code/statesync.py push-state
           python code/statesync.py tg-backup models --force || true
           python code/statesync.py tg-backup state --force || true
+      - name: ack
+        if: always()
+        env:
+          ACK_MSG: ${{ github.event.inputs.ack }}
+          ACK_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python code/statesync.py tg-ack ${{ job.status }}

@@ -2,7 +2,7 @@ name: keepalive
 # گیت‌هاب زمان‌بندها را در مخزن عمومیِ بی‌فعالیت بعد از ۶۰ روز خاموش می‌کند؛ ماهی یک کامیت خالی «فعالیت» ثبت می‌کند.
 on:
   schedule:
-    - cron: "17 4 1 * *"
+    - cron: "17 4 1,15 * *"
   workflow_dispatch: {}
 permissions:
   contents: write
